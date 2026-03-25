@@ -36,22 +36,22 @@ def test_chunk_document_pdf_yields_documents(tiny_pdf: Path) -> None:
     assert len(chunks) >= 1
     for doc in chunks:
         assert isinstance(doc, Document)
-        assert "file" in doc.metadata
-        assert "page" in doc.metadata
-        assert "chunk_index" in doc.metadata
-        assert doc.metadata["source_type"] == "pdf"
-        assert doc.metadata["file"] == tiny_pdf.name
+        assert "file" in doc.metadata  # type: ignore[operator]
+        assert "page" in doc.metadata  # type: ignore[operator]
+        assert "chunk_index" in doc.metadata  # type: ignore[operator]
+        assert doc.metadata["source_type"] == "pdf"  # type: ignore[index]
+        assert doc.metadata["file"] == tiny_pdf.name  # type: ignore[index]
 
 
 def test_chunk_document_markdown(tiny_md: Path) -> None:
     chunks = list(chunk_document(tiny_md))
     assert len(chunks) >= 1
-    assert chunks[0].metadata["source_type"] == "markdown"
+    assert chunks[0].metadata["source_type"] == "markdown"  # type: ignore[index]
 
 
 def test_chunk_index_is_sequential(tiny_pdf: Path) -> None:
     chunks = list(chunk_document(tiny_pdf))
-    indices = [doc.metadata["chunk_index"] for doc in chunks]
+    indices = [doc.metadata["chunk_index"] for doc in chunks]  # type: ignore[index]
     assert indices == list(range(len(chunks)))
 
 

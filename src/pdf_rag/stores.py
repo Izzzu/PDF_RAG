@@ -4,6 +4,7 @@ from functools import lru_cache
 from typing import Protocol, runtime_checkable
 
 from langchain_core.documents import Document
+from langchain_core.embeddings import Embeddings
 
 from pdf_rag.settings import settings
 
@@ -55,7 +56,7 @@ class ChromaAdapter:
 # ---------------------------------------------------------------------------
 
 
-def _build_embedding_function() -> object:
+def _build_embedding_function() -> Embeddings:
     """Return the configured embedding model instance."""
     if settings.embedding_provider == "openai":
         from langchain_openai import OpenAIEmbeddings
@@ -86,6 +87,4 @@ def get_vector_store() -> VectorStoreAdapter:
         return ChromaAdapter()
 
     # v2: add "pinecone" branch here
-    raise ValueError(
-        f"Unknown vector store '{settings.vector_store}'. Supported: 'chroma'."
-    )
+    raise ValueError(f"Unknown vector store '{settings.vector_store}'. Supported: 'chroma'.")

@@ -2,14 +2,14 @@ from __future__ import annotations
 
 import tempfile
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from fastapi import Depends, FastAPI, HTTPException, UploadFile, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from langchain_core.messages import BaseMessage, HumanMessage
 from pydantic import BaseModel
 
-from pdf_rag.chat import format_citations, get_chat_agent
+from pdf_rag.chat import get_chat_agent
 from pdf_rag.ingest import ingest_document
 from pdf_rag.settings import settings
 from pdf_rag.stores import get_vector_store
@@ -20,7 +20,7 @@ _security = HTTPBearer()
 
 # In-process session memory: session_id → message history
 # Ephemeral — lost on restart. Persistent sessions (Redis/SQLite) are a v2 item.
-_sessions: dict[str, list[BaseMessage]] = {}
+sessions: dict[str, list[BaseMessage]] = {}
 
 _MAX_UPLOAD_BYTES = 50 * 1024 * 1024  # 50 MB
 _ALLOWED_SUFFIXES = {".pdf", ".md", ".txt"}
@@ -116,19 +116,20 @@ def chat(request: ChatRequest) -> ChatResponse:
             detail="Vector store is empty. Ingest a document first via POST /ingest.",
         )
 
-    history = _sessions.setdefault(request.session_id, [])
+    history = sessions.setdefault(request.session_id, [])
     agent = get_chat_agent(store)
 
-    messages: list[dict[str, str]] = [
+    raw_messages: list[dict[str, str]] = [
         {"role": m.type, "content": str(m.content)} for m in history
     ]
-    messages.append({"role": "user", "content": request.message})
+    raw_messages.append({"role": "user", "content": request.message})
 
     final_state: dict[str, Any] = {}
-    for step in agent.stream({"messages": messages}, stream_mode="values"):
-        final_state = step
+    for step in agent.stream({"messages": raw_messages}, stream_mode="values"):  # type: ignore[union-attr]
+        final_state = cast(dict[str, Any], step)
 
-    last_message: BaseMessage = final_state["messages"][-1]
+    all_messages: list[Any] = cast(list[Any], final_state.get("messages", []))
+    last_message = cast(BaseMessage, all_messages[-1])
     answer = str(last_message.content)
 
     # Persist turn in session history
@@ -136,15 +137,14 @@ def chat(request: ChatRequest) -> ChatResponse:
     history.append(last_message)
 
     # Extract cited source documents from artifact messages, if present
-    source_docs = [
-        m for m in final_state.get("messages", [])
-        if hasattr(m, "artifact") and m.artifact  # type: ignore[union-attr]
-    ]
-    sources = list({
-        f"{doc.metadata.get('file', '?')}, page {doc.metadata.get('page', '?')}"
-        for msg in source_docs
-        for doc in (msg.artifact if isinstance(msg.artifact, list) else [])  # type: ignore[union-attr]
-    })
+    source_docs = [m for m in all_messages if hasattr(m, "artifact") and m.artifact]
+    sources = list(
+        {
+            f"{doc.metadata.get('file', '?')}, page {doc.metadata.get('page', '?')}"  # type: ignore[union-attr]
+            for msg in source_docs
+            for doc in (msg.artifact if isinstance(msg.artifact, list) else [])
+        }
+    )
 
     return ChatResponse(answer=answer, sources=sources)
 
@@ -162,5 +162,5 @@ def delete_collection() -> StatusResponse:
     store = get_vector_store()
     store.delete_collection()
     get_vector_store.cache_clear()
-    _sessions.clear()
+    sessions.clear()
     return StatusResponse(status="purged")

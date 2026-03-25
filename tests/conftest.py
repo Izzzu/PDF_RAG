@@ -2,9 +2,8 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
-from typing import Any
 
-import pymupdf
+import pymupdf  # type: ignore[import-untyped]
 import pytest
 from langchain_core.documents import Document
 
@@ -25,9 +24,9 @@ def tiny_pdf(tmp_path: Path) -> Path:
     """A single-page synthetic PDF with a Markdown-style header and body text."""
     doc = pymupdf.open()
     page = doc.new_page()
-    page.insert_text((72, 72), "## Section One\nHello world. This is a test document.")
+    page.insert_text((72, 72), "## Section One\nHello world. This is a test document.")  # type: ignore[union-attr]
     path = tmp_path / "tiny.pdf"
-    doc.save(str(path))
+    doc.save(str(path))  # type: ignore[union-attr]
     doc.close()
     return path
 

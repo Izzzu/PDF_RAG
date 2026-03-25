@@ -4,13 +4,13 @@ import re
 from collections.abc import Iterator
 from itertools import batched
 from pathlib import Path
-from typing import TYPE_CHECKING, TypedDict
+from typing import TYPE_CHECKING, TypedDict, cast
 
 try:
-    import pymupdf.layout  # noqa: F401 — activates PyMuPDF-Layout plugin if available
+    import pymupdf.layout  # type: ignore[import-untyped]  # noqa: F401 — optional plugin
 except ModuleNotFoundError:
     pass
-import pymupdf4llm
+import pymupdf4llm  # type: ignore[import-untyped]
 from langchain_core.documents import Document
 from langchain_text_splitters import MarkdownHeaderTextSplitter
 
@@ -74,8 +74,9 @@ def load_document(path: Path) -> list[tuple[int, str]]:
         )
 
     if suffix == ".pdf":
-        pages: list[dict[str, object]] = pymupdf4llm.to_markdown(
-            doc=path, page_chunks=True, use_ocr=True
+        pages = cast(
+            list[dict[str, object]],
+            pymupdf4llm.to_markdown(doc=path, page_chunks=True, use_ocr=True),  # type: ignore[union-attr]
         )
         return [(i + 1, str(page["text"])) for i, page in enumerate(pages)]
 

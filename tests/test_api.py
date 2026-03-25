@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+from collections.abc import Generator
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
 from fastapi.testclient import TestClient
 
-from pdf_rag.api import app, _sessions
+from pdf_rag.api import app, sessions
 from tests.conftest import MockStore
 
 _TOKEN = "changeme"
@@ -16,11 +17,11 @@ _AUTH = {"Authorization": f"Bearer {_TOKEN}"}
 @pytest.fixture(autouse=True)
 def clear_sessions() -> None:
     """Reset in-process session memory before each test."""
-    _sessions.clear()
+    sessions.clear()
 
 
 @pytest.fixture()
-def client(mock_store: MockStore) -> TestClient:
+def client(mock_store: MockStore) -> Generator[TestClient, None, None]:
     with patch("pdf_rag.api.get_vector_store", return_value=mock_store):
         yield TestClient(app)
 
@@ -87,9 +88,15 @@ def test_chat_empty_store_returns_409(client: TestClient) -> None:
 
 def test_chat_returns_answer(mock_store: MockStore) -> None:
     from langchain_core.documents import Document
-    mock_store.add_documents([
-        Document(page_content="Paris is the capital of France.", metadata={"file": "f.pdf", "page": 1})
-    ])
+
+    mock_store.add_documents(
+        [
+            Document(
+                page_content="Paris is the capital of France.",
+                metadata={"file": "f.pdf", "page": 1},
+            )
+        ]
+    )
 
     fake_message = MagicMock()
     fake_message.content = "Paris"
@@ -99,8 +106,10 @@ def test_chat_returns_answer(mock_store: MockStore) -> None:
     mock_agent = MagicMock()
     mock_agent.stream.return_value = iter([fake_state])
 
-    with patch("pdf_rag.api.get_vector_store", return_value=mock_store), \
-         patch("pdf_rag.api.get_chat_agent", return_value=mock_agent):
+    with (
+        patch("pdf_rag.api.get_vector_store", return_value=mock_store),
+        patch("pdf_rag.api.get_chat_agent", return_value=mock_agent),
+    ):
         client = TestClient(app)
         resp = client.post(
             "/chat",
@@ -121,6 +130,7 @@ def test_chat_returns_answer(mock_store: MockStore) -> None:
 
 def test_get_collection(client: TestClient, mock_store: MockStore) -> None:
     from langchain_core.documents import Document
+
     mock_store.add_documents([Document(page_content="x", metadata={})])
     resp = client.get("/collections", headers=_AUTH)
     assert resp.status_code == 200
@@ -131,6 +141,7 @@ def test_get_collection(client: TestClient, mock_store: MockStore) -> None:
 
 def test_delete_collection(client: TestClient, mock_store: MockStore) -> None:
     from langchain_core.documents import Document
+
     mock_store.add_documents([Document(page_content="x", metadata={})])
     with patch("pdf_rag.api.get_vector_store", return_value=mock_store):
         resp = client.delete("/collections", headers=_AUTH)

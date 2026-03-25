@@ -33,4 +33,4 @@ class Settings(BaseSettings):
     anthropic_api_key: str = Field("", validation_alias="ANTHROPIC_API_KEY")
 
 
-settings = Settings()
+settings = Settings()  # type: ignore[call-arg]  # validation_alias fields confuse pyright

@@ -25,7 +25,9 @@ def index(
 
     typer.echo(f"Indexing {path} …")
     total = ingest_document(path, batch_size=batch_size)
-    typer.echo(f"Done. {total} chunks indexed into '{settings.chroma_collection}' at {settings.chroma_dir}/")
+    typer.echo(
+        f"Done. {total} chunks indexed into '{settings.chroma_collection}' at {settings.chroma_dir}/"
+    )
 
 
 @app.command()
@@ -40,9 +42,7 @@ def chat() -> None:
 @app.command()
 def admin(
     action: str = typer.Argument(..., help="Action to run: list | purge | reindex"),
-    path: Optional[Path] = typer.Argument(
-        None, help="Document path — required for 'reindex'."
-    ),
+    path: Optional[Path] = typer.Argument(None, help="Document path — required for 'reindex'."),
 ) -> None:
     """Admin commands: list collection info, purge, or reindex a document."""
     from pdf_rag.ingest import ingest_document
@@ -69,6 +69,7 @@ def admin(
             raise typer.Exit(code=1)
         store.delete_collection()
         from pdf_rag.stores import get_vector_store as _gvs
+
         _gvs.cache_clear()
         total = ingest_document(path)
         typer.echo(f"Reindexed {total} chunks from {path}.")
