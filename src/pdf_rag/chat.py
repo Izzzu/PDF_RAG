@@ -19,12 +19,20 @@ def get_chat_model() -> BaseChatModel:
     if settings.llm_provider == "openai":
         from langchain_openai import ChatOpenAI
 
-        return ChatOpenAI(model=settings.llm_model, temperature=0)
+        return ChatOpenAI(
+            model=settings.llm_model,
+            temperature=0,
+            api_key=settings.openai_api_key or None,  # type: ignore[arg-type]
+        )
 
     if settings.llm_provider == "anthropic":
         from langchain_anthropic import ChatAnthropic
 
-        return ChatAnthropic(model=settings.llm_model, temperature=0)  # type: ignore[return-value]
+        return ChatAnthropic(  # type: ignore[return-value]
+            model=settings.llm_model,
+            temperature=0,
+            api_key=settings.anthropic_api_key or None,  # type: ignore[arg-type]
+        )
 
     raise ValueError(
         f"Unknown LLM provider '{settings.llm_provider}'. Supported: 'openai', 'anthropic'."

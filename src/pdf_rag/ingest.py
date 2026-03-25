@@ -6,7 +6,10 @@ from itertools import batched
 from pathlib import Path
 from typing import TYPE_CHECKING, TypedDict
 
-import pymupdf.layout  # noqa: F401 — activates PyMuPDF-Layout plugin
+try:
+    import pymupdf.layout  # noqa: F401 — activates PyMuPDF-Layout plugin if available
+except ModuleNotFoundError:
+    pass
 import pymupdf4llm
 from langchain_core.documents import Document
 from langchain_text_splitters import MarkdownHeaderTextSplitter

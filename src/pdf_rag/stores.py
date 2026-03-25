@@ -60,7 +60,10 @@ def _build_embedding_function() -> object:
     if settings.embedding_provider == "openai":
         from langchain_openai import OpenAIEmbeddings
 
-        return OpenAIEmbeddings(model=settings.embedding_model)
+        return OpenAIEmbeddings(
+            model=settings.embedding_model,
+            api_key=settings.openai_api_key or None,  # type: ignore[arg-type]
+        )
 
     if settings.embedding_provider == "huggingface":
         from langchain_huggingface import HuggingFaceEmbeddings
