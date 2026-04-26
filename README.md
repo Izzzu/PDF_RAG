@@ -3,17 +3,57 @@
 A universal pipeline that parses PDFs (and Markdown/text files) and exposes a conversational chat interface. The architecture is modular — any document type can plug in, and the LLM/vector-store backend is swappable via environment variables.
 
 ```
-┌─────────────┐     ┌──────────────┐     ┌───────────────┐     ┌──────────┐
-│  Document   │────▶│   Ingestion  │────▶│  Vector Store │────▶│  Chat    │
-│ PDF/MD/TXT  │     │  (ingest.py) │     │  (stores.py)  │     │ (chat.py)│
-└─────────────┘     └──────────────┘     └───────────────┘     └──────────┘
-                                                                      │
-                                                   ┌──────────────────┤
-                                                   │                  │
-                                              ┌────▼────┐      ┌──────▼──────┐
-                                              │   CLI   │      │  FastAPI    │
-                                              │ (cli.py)│      │  (api.py)   │
-                                              └─────────┘      └─────────────┘
+┌──────────────────────────────── INGESTION ─────────────────────────────────────┐
+│                                                                                  │
+│  ┌───────────┐   ┌────────────────────────────┐   ┌──────────────┐  ┌────────┐ │
+│  │  PDF/MD/  │   │          ingest.py         │   │  stores.py   │  │Chroma  │ │
+│  │   TXT     │──▶│  pymupdf4llm (+ OCR)       │──▶│ Embed Model  │─▶│  DB    │ │
+│  └───────────┘   │  MarkdownHeaderSplitter    │   │ OpenAI / HF  │  │embed-  │ │
+│                  │  bold → H3 promotion       │   └──────────────┘  │ dings/ │ │
+│                  │  metadata per chunk:       │                      └────────┘ │
+│                  │  file · page · chunk_index │                                 │
+│                  │  source_type               │                                 │
+│                  └────────────────────────────┘                                 │
+└──────────────────────────────────────────────────────────────────────────────────┘
+
+┌──────────────────────────────── QUERY / CHAT ──────────────────────────────────┐
+│                                                                                  │
+│  User query ──▶ ┌────────────────────────┐ ◀── Session history (in-memory)     │
+│                 │    LangChain Agent     │                                      │
+│                 │      (chat.py)         │                                      │
+│                 └───────────┬────────────┘                                      │
+│                             │ ① retrieve_context tool                           │
+│               ┌─────────────▼─────────────┐                                    │
+│               │  similarity_search(k=4)   │◀──── ChromaDB                      │
+│               │  → docs + metadata        │                                    │
+│               └─────────────┬─────────────┘                                    │
+│                             │ ② generate answer                                 │
+│               ┌─────────────▼─────────────┐                                    │
+│               │        LLM Model          │                                    │
+│               │   OpenAI  |  Anthropic    │                                    │
+│               └─────────────┬─────────────┘                                    │
+│                             ▼                                                   │
+│               Answer  +  Citations (file, page)                                 │
+└──────────────────────────────────────────────────────────────────────────────────┘
+
+┌──────────────────────────┐   ┌──────────────────────────────────────────────────┐
+│         cli.py           │   │              api.py (FastAPI)                    │
+│                          │   │                                                  │
+│  pdf-rag index <path>    │   │  POST   /ingest      Bearer token · 50 MB cap   │
+│  pdf-rag chat            │   │  POST   /chat        session_id · message        │
+│  pdf-rag admin list      │   │  GET    /collections                             │
+│  pdf-rag admin purge     │   │  DELETE /collections                             │
+│  pdf-rag admin reindex   │   │                                                  │
+└──────────────────────────┘   └──────────────────────────────────────────────────┘
+
+                  ┌──────────────────────────────────────────┐
+                  │              settings.py                 │
+                  │      PDF_RAG_* env vars  ·  .env         │
+                  │  llm_provider  ·  llm_model              │
+                  │  embedding_provider  ·  embedding_model  │
+                  │  vector_store  ·  chroma_dir             │
+                  │  ingest_batch_size  ·  api_token         │
+                  └──────────────────────────────────────────┘
 ```
 
 ## Requirements
